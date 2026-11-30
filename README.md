@@ -135,6 +135,10 @@ loop {
 }
 ```
 
+`feed_recv_buf` がエラーを返した場合も、Close フレームなどの送信データが
+`poll_output` に積まれていることがあります。エラー時も `poll_output` を drain し、
+`SendData` を送信するとともにタイマーなどの出力も処理してください。
+
 ### サーバー (WebSocket 接続受付)
 
 ```rust
@@ -257,6 +261,9 @@ while let Some(frame) = decoder.decode().expect("failed to decode a frame") {
   - client_no_context_takeover
   - server_max_window_bits
   - client_max_window_bits
+
+  BFINAL=1 の DEFLATE ブロックは未対応です。該当するメッセージを受信した場合は
+  Close 1003 (Unsupported Data) で接続を閉じます。
 
 ### 接続管理
 
