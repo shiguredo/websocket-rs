@@ -15,8 +15,8 @@ jobs:
     strategy:
       matrix:
         os:
-          - ubuntu-24.04
-          - ubuntu-24.04-arm
+          - ubuntu-26.04
+          - ubuntu-26.04-arm
           # windows はテストに時間がかかりすぎるため一時的に除外する
           # - windows-2025
           - macos-26
@@ -37,10 +37,10 @@ jobs:
         working-directory: fuzz
       # fuzz は libFuzzer をリンクするため Linux でのみ check する
       - name: Check fuzz crate
-        if: matrix.os == 'ubuntu-24.04'
+        if: matrix.os == 'ubuntu-26.04'
         run: cargo check --manifest-path fuzz/Cargo.toml
       - name: Clippy fuzz crate
-        if: matrix.os == 'ubuntu-24.04'
+        if: matrix.os == 'ubuntu-26.04'
         run: cargo clippy --manifest-path fuzz/Cargo.toml -- -D warnings
       # macOS ランナーにはコンテナランタイム (Apple Container / Docker) が
       # 用意されていないため、e2e テストを含むクレートを除外する
