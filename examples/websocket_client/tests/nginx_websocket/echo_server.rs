@@ -9,7 +9,7 @@ use tokio::net::TcpListener;
 
 /// echo サーバーを起動し、バインドしたポート番号を返す
 ///
-/// Docker コンテナから `host.docker.internal` 経由で接続するため、
+/// コンテナから `host.docker.internal` 経由で接続するため、
 /// ループバック (`127.0.0.1`) ではなく全インターフェースにバインドする。
 pub async fn spawn() -> u16 {
     let listener = TcpListener::bind("0.0.0.0:0")

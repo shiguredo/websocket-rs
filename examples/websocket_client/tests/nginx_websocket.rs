@@ -11,6 +11,8 @@ mod helpers;
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use std::net::SocketAddr;
+
 use shiguredo_websocket::{
     ClientConnectionOptions, CloseCode, ConnectionEvent, ConnectionOutput, ConnectionState,
     RandomSource, Timestamp, WebSocketClientConnection,
@@ -43,13 +45,13 @@ fn now() -> Timestamp {
 }
 
 async fn connect_via_nginx(
-    nginx_port: u16,
+    addr: SocketAddr,
 ) -> (TcpStream, WebSocketClientConnection<SecureRandom>) {
-    let mut stream = TcpStream::connect(("127.0.0.1", nginx_port))
+    let mut stream = TcpStream::connect(addr)
         .await
         .expect("nginx への接続に失敗してはならない");
 
-    let host = format!("127.0.0.1:{nginx_port}");
+    let host = addr.to_string();
     let options = ClientConnectionOptions::new(&host, "/");
     let mut ws = WebSocketClientConnection::new(options, SecureRandom);
 
@@ -195,10 +197,10 @@ async fn flush_output(stream: &mut TcpStream, ws: &mut WebSocketClientConnection
 
 #[tokio::test]
 async fn テキストメッセージのエコー() {
-    helpers::ensure_docker();
+    helpers::ensure_container_runtime();
     let echo_port = helpers::echo_server::spawn().await;
     let nginx = helpers::nginx::spawn_ws_proxy(echo_port).await;
-    let (mut stream, mut ws) = connect_via_nginx(nginx.port).await;
+    let (mut stream, mut ws) = connect_via_nginx(nginx.addr).await;
 
     let received = send_and_recv_text(&mut stream, &mut ws, "Hello, WebSocket!").await;
     assert_eq!(received, "Hello, WebSocket!");
@@ -206,10 +208,10 @@ async fn テキストメッセージのエコー() {
 
 #[tokio::test]
 async fn バイナリメッセージのエコー() {
-    helpers::ensure_docker();
+    helpers::ensure_container_runtime();
     let echo_port = helpers::echo_server::spawn().await;
     let nginx = helpers::nginx::spawn_ws_proxy(echo_port).await;
-    let (mut stream, mut ws) = connect_via_nginx(nginx.port).await;
+    let (mut stream, mut ws) = connect_via_nginx(nginx.addr).await;
 
     let data = vec![0x00, 0x01, 0x02, 0xFF, 0xFE, 0xFD];
     let received = send_and_recv_binary(&mut stream, &mut ws, &data).await;
@@ -218,10 +220,10 @@ async fn バイナリメッセージのエコー() {
 
 #[tokio::test]
 async fn 大きなメッセージのエコー() {
-    helpers::ensure_docker();
+    helpers::ensure_container_runtime();
     let echo_port = helpers::echo_server::spawn().await;
     let nginx = helpers::nginx::spawn_ws_proxy(echo_port).await;
-    let (mut stream, mut ws) = connect_via_nginx(nginx.port).await;
+    let (mut stream, mut ws) = connect_via_nginx(nginx.addr).await;
 
     // 128 KiB: 16bit 拡張ペイロード長の上限 (65535 バイト) を超え、
     // 64bit 拡張ペイロード長が使われるサイズ
@@ -232,10 +234,10 @@ async fn 大きなメッセージのエコー() {
 
 #[tokio::test]
 async fn ping_pong_の往復() {
-    helpers::ensure_docker();
+    helpers::ensure_container_runtime();
     let echo_port = helpers::echo_server::spawn().await;
     let nginx = helpers::nginx::spawn_ws_proxy(echo_port).await;
-    let (mut stream, mut ws) = connect_via_nginx(nginx.port).await;
+    let (mut stream, mut ws) = connect_via_nginx(nginx.addr).await;
 
     let ping_data = b"ping-test";
     ws.send_ping(ping_data)
@@ -283,10 +285,10 @@ async fn ping_pong_の往復() {
 
 #[tokio::test]
 async fn close_ハンドシェイク() {
-    helpers::ensure_docker();
+    helpers::ensure_container_runtime();
     let echo_port = helpers::echo_server::spawn().await;
     let nginx = helpers::nginx::spawn_ws_proxy(echo_port).await;
-    let (mut stream, mut ws) = connect_via_nginx(nginx.port).await;
+    let (mut stream, mut ws) = connect_via_nginx(nginx.addr).await;
 
     ws.close(CloseCode::NORMAL, "")
         .expect("Close の送信に失敗してはならない");

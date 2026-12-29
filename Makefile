@@ -1,10 +1,10 @@
 .PHONY: test test-e2e cover pbt pbt-cover fuzzing fuzzing-list check clippy fmt fmt-check clean
 
-# Docker を必要としない全テストを実行する (e2e テストは GitHub Actions でだけ実行する)
+# コンテナを必要としない全テストを実行する (e2e テストは GitHub Actions でだけ実行する)
 test:
 	cargo test --workspace --exclude websocket_client
 
-# Docker を必要とする e2e テストを実行する
+# コンテナを必要とする e2e テストを実行する
 test-e2e:
 	cargo test -p websocket_client
 
