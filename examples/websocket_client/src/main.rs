@@ -20,7 +20,7 @@ use rustls::ClientConfig;
 use rustls::client::danger::ServerCertVerified;
 use rustls::client::danger::ServerCertVerifier;
 use rustls::pki_types::ServerName;
-use rustls_platform_verifier::ConfigVerifierExt;
+use rustls_platform_verifier::BuilderVerifierExt;
 use shiguredo_http11::uri::Uri;
 use shiguredo_websocket::{
     ClientConnectionOptions, CloseCode, ConnectionEvent, ConnectionOutput, ConnectionState,
@@ -266,15 +266,23 @@ async fn main() -> io::Result<()> {
 
     let mut stream = if options.tls {
         // TLS 設定
+        let builder = ClientConfig::builder_with_provider(Arc::new(
+            rustls::crypto::aws_lc_rs::default_provider(),
+        ))
+        .with_safe_default_protocol_versions()
+        .map_err(|e| io::Error::other(e.to_string()))?;
         let tls_config = if options.insecure {
             // 自己署名証明書を許可
-            rustls::ClientConfig::builder()
+            builder
                 .dangerous()
                 .with_custom_certificate_verifier(Arc::new(InsecureVerifier))
                 .with_no_client_auth()
         } else {
             // 標準的な CA 検証
-            ClientConfig::with_platform_verifier().map_err(|e| io::Error::other(e.to_string()))?
+            builder
+                .with_platform_verifier()
+                .map_err(|e| io::Error::other(e.to_string()))?
+                .with_no_client_auth()
         };
 
         let connector = TlsConnector::from(Arc::new(tls_config));

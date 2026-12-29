@@ -42,8 +42,8 @@ jobs:
       - name: Clippy fuzz crate
         if: matrix.os == 'ubuntu-24.04'
         run: cargo clippy --manifest-path fuzz/Cargo.toml -- -D warnings
-      # macOS ランナーには Docker がプリインストールされていないため
-      # Docker を必要とする e2e テストを含むクレートを除外する
+      # macOS ランナーにはコンテナランタイム (Apple Container / Docker) が
+      # 用意されていないため、e2e テストを含むクレートを除外する
       - run: cargo test --workspace
         if: runner.os != 'macOS'
       - run: cargo test --workspace --exclude websocket_client

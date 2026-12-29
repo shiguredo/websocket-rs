@@ -17,7 +17,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName};
 use rustls::{ClientConfig, ServerConfig};
-use rustls_platform_verifier::ConfigVerifierExt;
+use rustls_platform_verifier::BuilderVerifierExt;
 use shiguredo_http11::uri::Uri;
 use shiguredo_websocket::{
     ClientConnectionOptions, CloseCode, ConnectionEvent, ConnectionOutput, ConnectionState,
@@ -348,7 +348,9 @@ fn load_tls_config(
 
     let key = PrivateKeyDer::from_pem_file(key_path)?;
 
-    let config = ServerConfig::builder()
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    let config = ServerConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()?
         .with_no_client_auth()
         .with_single_cert(certs, key)?;
 
@@ -510,13 +512,21 @@ async fn connect_upstream(
         TcpStream::connect((options.upstream_host.as_str(), options.upstream_port)).await?;
 
     if options.upstream_tls {
+        let builder = ClientConfig::builder_with_provider(Arc::new(
+            rustls::crypto::aws_lc_rs::default_provider(),
+        ))
+        .with_safe_default_protocol_versions()
+        .map_err(|e| format!("TLS 設定エラー: {}", e))?;
         let tls_config = if options.insecure {
-            ClientConfig::builder()
+            builder
                 .dangerous()
                 .with_custom_certificate_verifier(Arc::new(InsecureVerifier))
                 .with_no_client_auth()
         } else {
-            ClientConfig::with_platform_verifier().map_err(|e| format!("TLS 設定エラー: {}", e))?
+            builder
+                .with_platform_verifier()
+                .map_err(|e| format!("TLS 設定エラー: {}", e))?
+                .with_no_client_auth()
         };
 
         let connector = TlsConnector::from(Arc::new(tls_config));

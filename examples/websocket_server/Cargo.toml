@@ -22,7 +22,7 @@ rustls = {
 shiguredo_websocket.workspace = true
 # 非同期 I/O ランタイムに使用する
 tokio = {
-  version = "1.54",
+  version = "1.55",
   features = [
     "io-util",
     "macros",
