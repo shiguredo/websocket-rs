@@ -18,6 +18,11 @@
 - [CHANGE] 内部向けシンボル `ByteSliceExt` / `VecExt` を削除する
   - ライブラリ本体から参照されておらず、PBT のためだけに公開していたため
   - @voluntas
+- [ADD] `CryptoProvider` トレイトと SHA-1 計算を差し替えられる `new_with_crypto_provider` 系 API を追加する
+  - @voluntas
+- [UPDATE] `aws-lc-rs` をオプショナル依存にしてデフォルトで有効な `aws-lc-rs` feature を追加する
+  - `aws-lc-rs` feature を無効にする場合は `CryptoProvider` を実装して `new_with_crypto_provider` を使う
+  - @voluntas
 - [FIX] 空または空白だけの Host ヘッダーを拒否する
   - @voluntas
 - [FIX] window bits パラメータの符号付き表記を拒否する

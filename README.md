@@ -27,6 +27,13 @@ Rust で実装された Sans I/O な WebSocket ライブラリです。
 - Sans I/O
   - <https://sans-io.readthedocs.io/index.html>
 - HTTP/1.1 対応
+- 暗号プロバイダー
+  - Sec-WebSocket-Accept の SHA-1 計算を `CryptoProvider` として差し替え可能 (既定は `aws-lc-rs`)
+
+## feature
+
+- `aws-lc-rs` (既定): Sec-WebSocket-Accept の SHA-1 計算に aws-lc-rs を使う
+- `aws-lc-rs` を無効にする場合は `default-features = false` を指定し、`CryptoProvider` を実装したプロバイダーを `new_with_crypto_provider` 系 API に渡す
 
 ## 使い方
 

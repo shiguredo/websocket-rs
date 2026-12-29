@@ -3,6 +3,9 @@
 //! WebSocket サーバー接続を管理する状態機械。
 //! I/O は外部で行い、この構造体はバッファ駆動型で動作する。
 
+use std::sync::Arc;
+
+use crate::crypto_provider::CryptoProvider;
 use crate::deflate::PerMessageDeflate;
 use crate::error::{Error, ErrorKind};
 use crate::frame_policy::ServerFramePolicy;
@@ -134,6 +137,8 @@ pub struct WebSocketServerConnection {
     policy: ServerFramePolicy,
     /// オプション
     options: ServerConnectionOptions,
+    /// Sec-WebSocket-Accept の計算に使う暗号プロバイダー
+    crypto_provider: Arc<dyn CryptoProvider>,
     /// ハンドシェイクバリデーター
     handshake_validator: HandshakeRequestValidator,
     /// 受信済みハンドシェイクリクエスト
@@ -147,8 +152,24 @@ pub struct WebSocketServerConnection {
 }
 
 impl WebSocketServerConnection {
-    /// 新しい接続を作成
+    /// 既定の暗号プロバイダー (aws-lc-rs) で新しい接続を作成する
+    ///
+    /// `aws-lc-rs` feature が有効な場合だけ利用できる。
+    #[cfg(feature = "aws-lc-rs")]
     pub fn new(options: ServerConnectionOptions) -> Self {
+        Self::new_with_crypto_provider(
+            options,
+            Arc::new(crate::crypto_provider::AwsLcRsCryptoProvider::new()),
+        )
+    }
+
+    /// 使用する暗号プロバイダーを指定して新しい接続を作成する
+    ///
+    /// `aws-lc-rs` feature を無効化した場合はこのコンストラクターを使う。
+    pub fn new_with_crypto_provider(
+        options: ServerConnectionOptions,
+        crypto_provider: Arc<dyn CryptoProvider>,
+    ) -> Self {
         let shared = SharedConnectionState::new(
             options.max_frame_size,
             options.max_message_size,
@@ -161,6 +182,7 @@ impl WebSocketServerConnection {
             shared,
             policy: ServerFramePolicy,
             options,
+            crypto_provider,
             handshake_validator: HandshakeRequestValidator::new(),
             pending_request: None,
             pending_frame_data: Vec::new(),
@@ -266,7 +288,8 @@ impl WebSocketServerConnection {
         Self::validate_handshake_response(&request, &response)?;
         // 旧来の検証順序を維持するため、PMCE ネゴシエーションより先にレスポンスを
         // 組み立てて additional_headers の ABNF token 検証を済ませる
-        let encoded = Self::build_handshake_response(&request, &response)?;
+        let encoded =
+            Self::build_handshake_response(&request, &response, self.crypto_provider.as_ref())?;
         let deflate = Self::negotiate_deflate(&request, &response)?;
 
         self.shared
@@ -488,8 +511,9 @@ impl WebSocketServerConnection {
     fn build_handshake_response(
         request: &ServerHandshakeRequest,
         response: &ServerHandshakeResponse,
+        crypto_provider: &dyn CryptoProvider,
     ) -> Result<Vec<u8>, Error> {
-        let accept = calculate_accept_from_key(&request.key);
+        let accept = calculate_accept_from_key(&request.key, crypto_provider);
         let mut response_builder = Response::new(101, "Switching Protocols")
             .map_err(|e| Error::invalid_input(e.to_string()))?
             .header("Upgrade", "websocket")

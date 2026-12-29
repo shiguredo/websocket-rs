@@ -3,7 +3,10 @@
 //! WebSocket クライアント接続を管理する状態機械。
 //! I/O は外部で行い、この構造体はバッファ駆動型で動作する。
 
+use std::sync::Arc;
+
 use crate::Timestamp;
+use crate::crypto_provider::CryptoProvider;
 use crate::deflate::PerMessageDeflate;
 use crate::error::Error;
 use crate::frame_policy::ClientFramePolicy;
@@ -149,6 +152,8 @@ pub struct WebSocketClientConnection<R: RandomSource> {
     policy: ClientFramePolicy<R>,
     /// オプション
     options: ClientConnectionOptions,
+    /// Sec-WebSocket-Accept の計算に使う暗号プロバイダー
+    crypto_provider: Arc<dyn CryptoProvider>,
     /// ハンドシェイク用 nonce
     nonce: [u8; 16],
     /// ハンドシェイクバリデーター
@@ -160,7 +165,9 @@ pub struct WebSocketClientConnection<R: RandomSource> {
 }
 
 impl<R: RandomSource> WebSocketClientConnection<R> {
-    /// 新しい接続を作成
+    /// 既定の暗号プロバイダー (aws-lc-rs) で新しい接続を作成する
+    ///
+    /// `aws-lc-rs` feature が有効な場合だけ利用できる。
     ///
     /// # 引数
     /// * `options` - 接続オプション
@@ -187,7 +194,28 @@ impl<R: RandomSource> WebSocketClientConnection<R> {
     /// let options = ClientConnectionOptions::new("example.com", "/");
     /// let ws = WebSocketClientConnection::new(options, FixedRandom);
     /// ```
+    #[cfg(feature = "aws-lc-rs")]
     pub fn new(options: ClientConnectionOptions, random: R) -> Self {
+        Self::new_with_crypto_provider(
+            options,
+            random,
+            Arc::new(crate::crypto_provider::AwsLcRsCryptoProvider::new()),
+        )
+    }
+
+    /// 使用する暗号プロバイダーを指定して新しい接続を作成する
+    ///
+    /// `aws-lc-rs` feature を無効化した場合はこのコンストラクターを使う。
+    ///
+    /// # 引数
+    /// * `options` - 接続オプション
+    /// * `random` - 乱数ソース（`RandomSource` トレイトを実装した型）
+    /// * `crypto_provider` - Sec-WebSocket-Accept の SHA-1 計算に使う暗号プロバイダー
+    pub fn new_with_crypto_provider(
+        options: ClientConnectionOptions,
+        random: R,
+        crypto_provider: Arc<dyn CryptoProvider>,
+    ) -> Self {
         let shared = SharedConnectionState::new(
             options.max_frame_size,
             options.max_message_size,
@@ -200,6 +228,7 @@ impl<R: RandomSource> WebSocketClientConnection<R> {
             shared,
             policy: ClientFramePolicy::new(random),
             options,
+            crypto_provider,
             nonce: [0u8; 16], // connect() で設定
             handshake_validator: None,
             negotiated_protocol: None,
@@ -255,7 +284,10 @@ impl<R: RandomSource> WebSocketClientConnection<R> {
         let encoded = request.build(self.nonce)?;
 
         // ハンドシェイクバリデーターを作成
-        self.handshake_validator = Some(HandshakeValidator::new(self.nonce));
+        self.handshake_validator = Some(HandshakeValidator::new_with_crypto_provider(
+            self.nonce,
+            self.crypto_provider.as_ref(),
+        ));
 
         // 送信キューに追加
         self.shared
