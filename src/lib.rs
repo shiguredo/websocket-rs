@@ -10,6 +10,12 @@
 //! - permessage-deflate 拡張 (RFC 7692) に対応
 //! - フレームの直接操作が可能な低レベル API
 //!
+//! # feature
+//!
+//! - `aws-lc-rs` (既定): Sec-WebSocket-Accept の SHA-1 計算に aws-lc-rs を使う
+//! - `aws-lc-rs` を無効にする場合は `CryptoProvider` を実装したプロバイダーを
+//!   `new_with_crypto_provider` 系 API に渡す
+//!
 //! # クライアント接続
 //!
 //! ```no_run
@@ -69,6 +75,10 @@
 //! - RFC 6455 - The WebSocket Protocol
 //! - RFC 7692 - Compression Extensions for WebSocket
 
+#[cfg(feature = "aws-lc-rs")]
+pub use crypto_provider::AwsLcRsCryptoProvider;
+pub use crypto_provider::CryptoProvider;
+mod crypto_provider;
 mod deflate;
 mod error;
 mod fragment_buffer;

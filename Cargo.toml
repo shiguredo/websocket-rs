@@ -10,6 +10,26 @@ repository = "https://github.com/shiguredo/websocket-rs"
 license = "Apache-2.0"
 include = ["/LICENSE", "/README.md", "/src/**"]
 
+[features]
+# 既定では aws-lc-rs を Sec-WebSocket-Accept の SHA-1 計算に使用する
+default = ["aws-lc-rs"]
+# Sec-WebSocket-Accept の SHA-1 計算に aws-lc-rs を使用する
+aws-lc-rs = ["dep:aws-lc-rs"]
+
+[dependencies]
+# Sec-WebSocket-Accept の SHA-1 計算に使用する (aws-lc-rs feature で有効になる)
+aws-lc-rs = { workspace = true, optional = true }
+# Sec-WebSocket-Key および Sec-WebSocket-Accept の base64 エンコード/デコードに使用する
+base64ct.workspace = true
+# permessage-deflate 拡張 (RFC 7692) の DEFLATE 圧縮/展開に使用する
+noflate = "0.1"
+# WebSocket ハンドシェイクの HTTP リクエスト/レスポンス処理に使用する
+shiguredo_http11.workspace = true
+
+[dev-dependencies]
+# テストで Sec-WebSocket-Accept の独立検証と CryptoProvider の実装に使用する
+aws-lc-rs.workspace = true
+
 [workspace]
 members = [
   "examples/websocket_client",
@@ -27,19 +47,9 @@ rust-version = "1.95"
 # WebSocket クライアント/サーバー本体
 shiguredo_websocket = { path = "." }
 
-# 暗号ライブラリ (SHA-1 計算や masking key/nonce 用乱数生成に使用する)
+# 暗号ライブラリ (Sec-WebSocket-Accept の SHA-1 計算や masking key/nonce 用乱数生成に使用する)
 aws-lc-rs = "1.19"
 # Sec-WebSocket-Key および Sec-WebSocket-Accept の base64 エンコード/デコードに使用する
 base64ct = { version = "1.8", features = ["std"] }
 # WebSocket ハンドシェイクの HTTP リクエスト/レスポンス処理に使用する
 shiguredo_http11 = "2026.6"
-
-[dependencies]
-# Sec-WebSocket-Accept の SHA-1 計算に使用する
-aws-lc-rs.workspace = true
-# Sec-WebSocket-Key および Sec-WebSocket-Accept の base64 エンコード/デコードに使用する
-base64ct.workspace = true
-# permessage-deflate 拡張 (RFC 7692) の DEFLATE 圧縮/展開に使用する
-noflate = "0.1"
-# WebSocket ハンドシェイクの HTTP リクエスト/レスポンス処理に使用する
-shiguredo_http11.workspace = true

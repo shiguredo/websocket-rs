@@ -18,6 +18,7 @@ Sans I/O 設計に基づく WebSocket (RFC 6455) ライブラリ。HTTP/1.1 上�
 - **DoS 対策**: 最大フレームサイズ・最大メッセージサイズ・最大解凍サイズの上限設定
 - **CSWSH 対策**: ハンドシェイク自動受諾は `accept_handshake_auto`、Origin/path を自前検証する場合は `handshake_request()` + `accept_handshake()`
 - **HTTP/1.1 部分は `shiguredo_http11` に委譲**: ハンドシェイクのリクエスト/レスポンス処理は同 crate のデコーダーを利用
+- **暗号プロバイダー**: Sec-WebSocket-Accept の SHA-1 計算を `CryptoProvider` として差し替え可能 (既定は `aws-lc-rs`)
 
 ## バージョン情報
 
@@ -29,10 +30,15 @@ Sans I/O 設計に基づく WebSocket (RFC 6455) ライブラリ。HTTP/1.1 上�
 
 ## 依存
 
-- `aws-lc-rs`: Sec-WebSocket-Accept の SHA-1 計算
+- `aws-lc-rs`: Sec-WebSocket-Accept の SHA-1 計算 (`aws-lc-rs` feature、既定で有効)
 - `base64ct`: Sec-WebSocket-Key / Sec-WebSocket-Accept の base64 エンコード/デコード
 - `noflate`: permessage-deflate の DEFLATE 圧縮/展開
 - `shiguredo_http11`: HTTP/1.1 ハンドシェイクのリクエスト/レスポンス処理
+
+## feature
+
+- `aws-lc-rs` (既定): Sec-WebSocket-Accept の SHA-1 計算に aws-lc-rs を使う
+- `aws-lc-rs` を無効にする場合は `CryptoProvider` を実装し、`new_with_crypto_provider` 系 API に渡す
 
 ## コア API
 
@@ -40,7 +46,7 @@ Sans I/O 設計に基づく WebSocket (RFC 6455) ライブラリ。HTTP/1.1 上�
 
 | 型 | 説明 | 主要メソッド |
 |----|------|-------------|
-| `WebSocketClientConnection<R: RandomSource>` | クライアント側 WebSocket 接続 | `new(options, random)`, `state()`, `protocol()`, `extensions()`, `connect()`, `feed_recv_buf(buf, now)`, `send_text(text)`, `send_binary(data)`, `send_ping(data)`, `close(code, reason)`, `handle_timer(timer_id)`, `poll_event()`, `poll_output()` |
+| `WebSocketClientConnection<R: RandomSource>` | クライアント側 WebSocket 接続 | `new(options, random)` (`aws-lc-rs` feature), `new_with_crypto_provider(options, random, provider)`, `state()`, `protocol()`, `extensions()`, `connect()`, `feed_recv_buf(buf, now)`, `send_text(text)`, `send_binary(data)`, `send_ping(data)`, `close(code, reason)`, `handle_timer(timer_id)`, `poll_event()`, `poll_output()` |
 | `ClientConnectionOptions` | クライアント接続オプション | `new(host, path)`, `origin(s)`, `protocol(s)` (追加), `deflate(config)`, `header(name, value)`, `ping_interval(millis)`, `pong_timeout(millis)`, `close_timeout(millis)`, `max_frame_size(size)`, `max_message_size(size)`, `max_decompressed_size(size)` |
 | `RandomSource` (trait) | マスキングキー/ハンドシェイク nonce 用の乱数ソース | `masking_key() -> [u8; 4]`, `nonce() -> [u8; 16]` |
 
@@ -65,10 +71,17 @@ Sans I/O 設計に基づく WebSocket (RFC 6455) ライブラリ。HTTP/1.1 上�
 
 | 型 | 説明 | 主要メソッド |
 |----|------|-------------|
-| `WebSocketServerConnection` | サーバー側 WebSocket 接続 | `new(options)`, `state()`, `protocol()`, `extensions()`, `handshake_request()`, `feed_recv_buf(buf)`, `accept_handshake_auto()`, `accept_handshake(response)`, `reject_handshake(status_code, reason, headers)`, `send_text(text)`, `send_binary(data)`, `send_ping(data)`, `close(code, reason)`, `handle_timer(timer_id)`, `poll_event()`, `poll_output()` |
+| `WebSocketServerConnection` | サーバー側 WebSocket 接続 | `new(options)` (`aws-lc-rs` feature), `new_with_crypto_provider(options, provider)`, `state()`, `protocol()`, `extensions()`, `handshake_request()`, `feed_recv_buf(buf)`, `accept_handshake_auto()`, `accept_handshake(response)`, `reject_handshake(status_code, reason, headers)`, `send_text(text)`, `send_binary(data)`, `send_ping(data)`, `close(code, reason)`, `handle_timer(timer_id)`, `poll_event()`, `poll_output()` |
 | `ServerConnectionOptions` | サーバー接続オプション | `new()`, `protocol(s)` (追加), `deflate(config)`, `header(name, value)`, `ping_interval(millis)`, `pong_timeout(millis)`, `close_timeout(millis)`, `max_frame_size(size)`, `max_message_size(size)`, `max_decompressed_size(size)` |
 
 サーバー側に `feed_recv_buf` のタイムスタンプ引数はない (`ping_interval` は `SetTimer` に基づいて呼び出し側が管理する)。
+
+### 暗号プロバイダー
+
+| 型 | 説明 | 主要メソッド |
+|----|------|-------------|
+| `CryptoProvider` (trait) | Sec-WebSocket-Accept の SHA-1 計算を提供 | `sha1(&self, data: &[u8]) -> [u8; 20]` |
+| `AwsLcRsCryptoProvider` | aws-lc-rs を使う実装 (`aws-lc-rs` feature で有効) | `new()` |
 
 ### 接続状態とイベント
 
@@ -106,13 +119,13 @@ Sans I/O 設計に基づく WebSocket (RFC 6455) ライブラリ。HTTP/1.1 上�
 | 型 | 説明 | 主要メソッド |
 |----|------|-------------|
 | `HandshakeRequest` | クライアント側リクエストビルダー | `new(path, host)`, `origin(s)`, `protocol(s)` (追加), `extension(s)` (追加), `header(name, value)`, `build(nonce) -> Result<Vec<u8>>` |
-| `HandshakeValidator` | クライアント側レスポンスバリデーター | `new(nonce)`, `feed(data)`, `remaining() -> &[u8]`, `validate() -> Result<Option<HandshakeResponse>>` |
+| `HandshakeValidator` | クライアント側レスポンスバリデーター | `new(nonce)` (`aws-lc-rs` feature), `new_with_crypto_provider(nonce, provider)`, `feed(data)`, `remaining() -> &[u8]`, `validate() -> Result<Option<HandshakeResponse>>` |
 | `HandshakeResponse` | クライアント側ハンドシェイク結果 | `protocol`, `extensions` |
 | `ServerHandshakeRequest` | サーバー側受信リクエスト | `path`, `host`, `origin`, `protocols`, `extensions`, `key` |
 | `ServerHandshakeResponse` | サーバー側レスポンスビルダー | `new()`, `protocol(s)`, `extension(s)` (追加), `header(name, value)` |
 | `HandshakeRequestValidator` | サーバー側リクエストバリデーター | `new()`, `feed(data)`, `remaining()`, `reset()`, `validate() -> Result<Option<ServerHandshakeRequest>>` |
-| 関数 `calculate_accept(nonce: &[u8; 16]) -> String` | nonce から Sec-WebSocket-Accept を計算 | - |
-| 関数 `calculate_accept_from_key(key: &str) -> String` | base64 済み Sec-WebSocket-Key から Accept を計算 | - |
+| 関数 `calculate_accept(nonce: &[u8; 16], provider: &dyn CryptoProvider) -> String` | nonce から Sec-WebSocket-Accept を計算 | - |
+| 関数 `calculate_accept_from_key(key: &str, provider: &dyn CryptoProvider) -> String` | base64 済み Sec-WebSocket-Key から Accept を計算 | - |
 
 `HandshakeValidator::validate` は `decode_headers()` ベースで実装されており、非 101 レスポンスでも `BodyKind::CloseDelimited` のままハンドシェイク判定を返す。101 以外のレスポンスは `Error { kind: ErrorKind::HttpResponse, http_response: Some(...) }` として伝播する (RFC 6455 §4.1)。
 

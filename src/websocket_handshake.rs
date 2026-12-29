@@ -10,31 +10,22 @@
 
 use base64ct::{Base64, Encoding};
 
+use crate::crypto_provider::CryptoProvider;
 use crate::error::Error;
 
 /// WebSocket ハンドシェイクで使用する固定 GUID (RFC 6455 Section 4.2.2 step 5 項目 4)
 const WEBSOCKET_GUID: &str = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
 /// Sec-WebSocket-Accept の値を計算する
-pub fn calculate_accept(nonce: &[u8; 16]) -> String {
+pub fn calculate_accept(nonce: &[u8; 16], crypto_provider: &dyn CryptoProvider) -> String {
     let key = Base64::encode_string(nonce.as_slice());
-    calculate_accept_from_key(&key)
+    calculate_accept_from_key(&key, crypto_provider)
 }
 
-pub fn calculate_accept_from_key(key: &str) -> String {
+pub fn calculate_accept_from_key(key: &str, crypto_provider: &dyn CryptoProvider) -> String {
     let combined = format!("{}{}", key, WEBSOCKET_GUID);
-    let hash = sha1_digest(combined.as_bytes());
+    let hash = crypto_provider.sha1(combined.as_bytes());
     Base64::encode_string(hash.as_ref())
-}
-
-// RFC 6455 Section 4 の Sec-WebSocket-Accept 計算用 SHA-1 ダイジェスト
-// SHA1_FOR_LEGACY_USE_ONLY という命名だが、RFC 6455 でアルゴリズムが固定されているハンドシェイク用途であり
-// 他に選択肢はないためそのまま使う
-fn sha1_digest(data: &[u8]) -> [u8; 20] {
-    let hash = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA1_FOR_LEGACY_USE_ONLY, data);
-    let mut out = [0u8; 20];
-    out.copy_from_slice(hash.as_ref());
-    out
 }
 
 pub(crate) fn validate_key(key: &str) -> Result<(), Error> {

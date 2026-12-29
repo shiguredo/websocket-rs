@@ -6,6 +6,7 @@
 
 use shiguredo_http11::{HttpHead, ResponseDecoder, ResponseHead};
 
+use crate::crypto_provider::CryptoProvider;
 use crate::error::Error;
 use crate::websocket_extension::Extension;
 use crate::websocket_handshake::calculate_accept;
@@ -63,9 +64,17 @@ pub struct HandshakeValidator {
 }
 
 impl HandshakeValidator {
-    /// 新しいバリデーターを生成する
+    /// 既定の暗号プロバイダー (aws-lc-rs) で新しいバリデーターを生成する
+    ///
+    /// `aws-lc-rs` feature が有効な場合だけ利用できる。
+    #[cfg(feature = "aws-lc-rs")]
     pub fn new(nonce: [u8; 16]) -> Self {
-        let expected_accept = calculate_accept(&nonce);
+        Self::new_with_crypto_provider(nonce, &crate::crypto_provider::AwsLcRsCryptoProvider::new())
+    }
+
+    /// 使用する暗号プロバイダーを指定して新しいバリデーターを生成する
+    pub fn new_with_crypto_provider(nonce: [u8; 16], crypto_provider: &dyn CryptoProvider) -> Self {
+        let expected_accept = calculate_accept(&nonce, crypto_provider);
         Self {
             decoder: ResponseDecoder::new(),
             expected_accept,

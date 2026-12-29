@@ -48,6 +48,10 @@ jobs:
         if: runner.os != 'macOS'
       - run: cargo test --workspace --exclude websocket_client
         if: runner.os == 'macOS'
+      # aws-lc-rs feature を無効にした構成でも CryptoProvider の注入が動くことを確認する
+      - run: cargo check -p shiguredo_websocket --no-default-features
+      - run: cargo test -p shiguredo_websocket --no-default-features --lib --test test_crypto_provider
+      - run: cargo clippy -p shiguredo_websocket --no-default-features --lib -- -D warnings
       - run: cargo clippy --workspace --all-targets -- -D warnings
 
   slack_notify:
