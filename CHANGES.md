@@ -49,6 +49,8 @@
   - @voluntas
 - [UPDATE] `Makefile` のターゲットを実際のターゲットと揃え、fuzz の check を CI に追加する
   - @voluntas
+- [UPDATE] prek の tombi-pre-commit を v1.12.10 に上げる
+  - @voluntas
 
 ## 2026.3.0
 
